@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <title>Hi?u ?ng Pháo Hoa</title>
+    <style>
+        /* CSS d? t?o ki?u cho trang và canvas */
+        body {
+            margin: 0;
+            overflow: hidden; /* ?n thanh cu?n n?u có */
+            background-color: #000; /* N?n den d? pháo hoa n?i b?t */
+            cursor: crosshair; /* Thay d?i con tr? chu?t */
+        }
+        canvas {
+            display: block; /* Lo?i b? kho?ng tr?ng du?i canvas */
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="fireworksCanvas"></canvas>
+
+    <script>
+        // L?y canvas và context (b?i c?nh v? 2D)
+        const canvas = document.getElementById('fireworksCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Ð?t kích thu?c canvas b?ng kích thu?c c?a s? trình duy?t
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+
+        // X? lý khi thay d?i kích thu?c c?a s?
+        window.addEventListener('resize', () => {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        });
+
+        // =========================================================
+        // L?p Particle (H?t Sáng)
+        // =========================================================
+        class Particle {
+            constructor(x, y, color, velocity) {
+                this.x = x;
+                this.y = y;
+                this.color = color;
+                this.velocity = velocity; // {x: dx, y: dy}
+                this.alpha = 1; // Ð? trong su?t
+                this.friction = 0.99; // L?c c?n không khí
+                this.gravity = 0.05; // L?c h?p d?n
+            }
+
+            draw() {
+                ctx.save();
+                ctx.globalAlpha = this.alpha; // Áp d?ng d? trong su?t
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, 2, 0, Math.PI * 2, false);
+                ctx.fillStyle = this.color;
+                ctx.fill();
+                ctx.restore();
+            }
+
+            update() {
+                this.velocity.x *= this.friction;
+                this.velocity.y *= this.friction;
+                this.velocity.y += this.gravity; // Thêm tr?ng l?c
+                this.x += this.velocity.x;
+                this.y += this.velocity.y;
+                this.alpha -= 0.008; // Gi?m d?n d? trong su?t d? h?t bi?n m?t
+            }
+        }
+
+        // =========================================================
+        // L?p Firework (Pháo Hoa) - Qu? pháo tru?c khi n?
+        // =========================================================
+        class Firework {
+            constructor(startX, startY, targetX, targetY) {
+                this.x = startX;
+                this.y = startY;
+                this.targetX = targetX;
+                this.targetY = targetY;
+                this.color = `hsl(${Math.random() * 360}, 100%, 50%)`; // Màu ng?u nhiên
+                this.velocity = {
+                    x: (targetX - startX) / 40, // Ði?u ch?nh t?c d? bay lên
+                    y: (targetY - startY) / 40
+                };
+                this.distanceTraveled = 0;
+                this.distanceToTarget = Math.sqrt(
+                    (targetX - startX) ** 2 + (targetY - startY) ** 2
+                );
+            }
+
+            draw() {
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, 2, 0, Math.PI * 2, false);
+                ctx.fillStyle = this.color;
+                ctx.fill();
+            }
+
+            update() {
+                this.x += this.velocity.x;
+                this.y += this.velocity.y;
+
+                // Tính toán kho?ng cách dã di
+                this.distanceTraveled = Math.sqrt(
+                    (this.x - (this.targetX - this.velocity.x * 40)) ** 2 +
+                    (this.y - (this.targetY - this.velocity.y * 40)) ** 2
+                );
+
+                // N?u dã d?n dích ho?c vu?t qua, thì n?
+                if (this.distanceTraveled >= this.distanceToTarget) {
+                    return true; // Báo hi?u dã n?
+                }
+                return false; // Chua n?
+            }
+        }
+
+
+        // =========================================================
+        // M?ng ch?a các d?i tu?ng
+        // =========================================================
+        const particles = [];
+        const fireworks = [];
+
+        // =========================================================
+        // Hàm t?o m?t chùm h?t khi pháo n?
+        // =========================================================
+        function createExplosion(x, y, color) {
+            const particleCount = 150; // S? lu?ng h?t trong m?t v? n?
+            for (let i = 0; i < particleCount; i++) {
+                const angle = Math.random() * Math.PI * 2; // Góc ng?u nhiên
+                const speed = Math.random() * 5 + 1; // T?c d? ng?u nhiên t? 1 d?n 6
+                const velocity = {
+                    x: Math.cos(angle) * speed,
+                    y: Math.sin(angle) * speed
+                };
+                particles.push(new Particle(x, y, color, velocity));
+            }
+        }
+
+        // =========================================================
+        // Vòng l?p chính c?a Animation
+        // =========================================================
+        function animate() {
+            requestAnimationFrame(animate);
+
+            // Làm m? màn hình t?ng chút m?t d? t?o hi?u ?ng "duôi sáng"
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.05)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // C?p nh?t và v? các qu? pháo dang bay lên
+            for (let i = fireworks.length - 1; i >= 0; i--) {
+                fireworks[i].draw();
+                if (fireworks[i].update()) {
+                    // N?u pháo dã n?, t?o chùm h?t và xóa qu? pháo
+                    createExplosion(fireworks[i].x, fireworks[i].y, fireworks[i].color);
+                    fireworks.splice(i, 1);
+                }
+            }
+
+            // C?p nh?t và v? các h?t sáng
+            for (let i = particles.length - 1; i >= 0; i--) {
+                particles[i].draw();
+                particles[i].update();
+
+                // Xóa các h?t dã bi?n m?t
+                if (particles[i].alpha <= 0) {
+                    particles.splice(i, 1);
+                }
+            }
+        }
+
+        // =========================================================
+        // X? lý s? ki?n click chu?t
+        // =========================================================
+        canvas.addEventListener('click', (e) => {
+            const mouseX = e.clientX;
+            const mouseY = e.clientY;
+
+            // T?o m?t qu? pháo m?i, b?t d?u t? du?i cùng gi?a màn hình
+            // và bay d?n v? trí chu?t click
+            fireworks.push(new Firework(canvas.width / 2, canvas.height, mouseX, mouseY));
+        });
+
+        // B?t d?u animation
+        animate();
+    </script>
+</body>
+</html>
